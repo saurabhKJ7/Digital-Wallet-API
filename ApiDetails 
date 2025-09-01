@@ -1,0 +1,130 @@
+GET /users/{user_id}
+Response: 200 OK
+{
+  "user_id": 1,
+  "username": "john_doe",
+  "email": "john@example.com",
+  "phone_number": "+1234567890",
+  "balance": 150.50,
+  "created_at": "2024-01-01T00:00:00Z"
+}
+
+PUT /users/{user_id}
+Request Body:
+{
+  "username": "string",
+  "phone_number": "string"
+}
+Response: 200 OK
+
+
+GET /wallet/{user_id}/balance
+Response: 200 OK
+{
+  "user_id": 1,
+  "balance": 150.50,
+  "last_updated": "2024-01-01T12:30:00Z"
+}
+
+
+POST /wallet/{user_id}/add-money
+Request Body:
+{
+  "amount": 100.00,
+  "description": "Added money to wallet"
+}
+Response: 201 Created
+{
+  "transaction_id": 123,
+  "user_id": 1,
+  "amount": 100.00,
+  "new_balance": 250.50,
+  "transaction_type": "CREDIT"
+}
+
+POST /wallet/{user_id}/withdraw
+Request Body:
+{
+  "amount": 50.00,
+  "description": "Withdrew money from wallet"
+}
+Response: 201 Created / 400 Bad Request (insufficient balance)
+
+GET /transactions/{user_id}?page=1&limit=10
+Response: 200 OK
+{
+  "transactions": [
+    {
+      "transaction_id": 123,
+      "transaction_type": "CREDIT",
+      "amount": 100.00,
+      "description": "Added money",
+      "created_at": "2024-01-01T12:30:00Z"
+    }
+  ],
+  "total": 50,
+  "page": 1,
+  "limit": 10
+}
+
+GET /transactions/detail/{transaction_id}
+Response: 200 OK
+{
+  "transaction_id": 123,
+  "user_id": 1,
+  "transaction_type": "TRANSFER_OUT",
+  "amount": 25.00,
+  "description": "Transfer to jane_doe",
+  "recipient_user_id": 2,
+  "reference_transaction_id": 124,
+  "created_at": "2024-01-01T12:30:00Z"
+}
+
+POST /transactions
+Request Body:
+{
+  "user_id": 1,
+  "transaction_type": "CREDIT|DEBIT",
+  "amount": 100.00,
+  "description": "Manual transaction"
+}
+Response: 201 Created
+
+POST /transfer
+Request Body:
+{
+  "sender_user_id": 1,
+  "recipient_user_id": 2,
+  "amount": 25.00,
+  "description": "Payment for dinner"
+}
+Response: 201 Created
+{
+  "transfer_id": "unique_transfer_id",
+  "sender_transaction_id": 123,
+  "recipient_transaction_id": 124,
+  "amount": 25.00,
+  "sender_new_balance": 125.50,
+  "recipient_new_balance": 75.00,
+  "status": "completed"
+}
+
+Response: 400 Bad Request
+{
+  "error": "Insufficient balance",
+  "current_balance": 10.00,
+  "required_amount": 25.00
+}
+
+GET /transfer/{transfer_id}
+Response: 200 OK
+{
+  "transfer_id": "unique_transfer_id",
+  "sender_user_id": 1,
+  "recipient_user_id": 2,
+  "amount": 25.00,
+  "description": "Payment for dinner",
+  "status": "completed",
+  "created_at": "2024-01-01T12:30:00Z"
+}
+
