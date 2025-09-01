@@ -21,7 +21,7 @@ class UserResponse(BaseModel):
     balance: float = Field(default=0.0)
     created_at: datetime = Field(default_factory=lambda: datetime.now())
     updated_at: datetime = Field(default_factory=lambda: datetime.now())
-        
+
 class User(BaseModel):
     id: int = Field(default_factory=lambda: 0)  
     username: str = Field(default="")   
