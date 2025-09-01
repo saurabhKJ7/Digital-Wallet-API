@@ -1,11 +1,11 @@
 from __future__ import annotations
 from fastapi import FastAPI
 import uvicorn
-from app.routes import routes
+from app.routes import router
 from app.database import create_db_and_tables
 app = FastAPI()
 
-app.include_router(routes.router)
+app.include_router(router)
 
 
 @app.on_event("startup")

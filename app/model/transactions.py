@@ -1,14 +1,11 @@
 from pydantic import Field
 from datetime import datetime
 from enum import Enum
-from sqlmodel import SQLModel   
-from .user import User
-from sqlmodel import Field
-from sqlalchemy.orm import Relationship
-from sqlalchemy.orm import Mapped
-from .user import User
+from sqlmodel import SQLModel, Relationship, Field as SQLField
+from typing import TYPE_CHECKING
 
-
+if TYPE_CHECKING:
+    from .user import User
 
 class TransactionUser(SQLModel):
     id: int = Field(default_factory=lambda: 0)
@@ -48,8 +45,8 @@ class TransactionType(Enum):
     TRANSFER_IN = "TRANSFER_IN"
     TRANSFER_OUT = "TRANSFER_OUT"
 
-class Transaction(SQLModel, table_name="transactions"):
-    id: int = Field(default_factory=lambda: 0)
+class Transaction(SQLModel, table=True):
+    id: int = SQLField(default=None, primary_key=True)
     amount: float = Field(default=0.0)
     description: str = Field(default="")
     created_at: datetime = Field(default_factory=lambda: datetime.now())
@@ -58,6 +55,6 @@ class Transaction(SQLModel, table_name="transactions"):
     reference_transaction_id: int = Field(default_factory=lambda: 0)
     recipient_user_id: int = Field(default_factory=lambda: 0)
 
-    user: User = Relationship(back_populates="transactions")
-    recipient_user: User = Relationship(back_populates="recipient_transactions")
+    user: "User" = Relationship(back_populates="transactions")
+    recipient_user: "User" = Relationship(back_populates="recipient_transactions")
     

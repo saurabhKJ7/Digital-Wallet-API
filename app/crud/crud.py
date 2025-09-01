@@ -1,3 +1,4 @@
+#business logic for the digital wallet
 from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -12,25 +13,36 @@ from app.model.transactions import TransactionCreate
 from app.model.transactions import TransactionUpdate
 from app.model.transactions import TransactionResponse
 
-def create_user(user: User, db: Session):
-    db.add(user)
+def create_user(user: UserBase, db: Session):
+    db_user = User(
+        username=user.username,
+        email=user.email,
+        password=user.password,
+        phone_number=user.phone_number,
+        balance=0.0,
+        created_at=datetime.now(),
+        updated_at=datetime.now()
+    )
+    db.add(db_user)
     db.commit()
-    db.refresh(user)
-    return {"message": "User created successfully"}
+    db.refresh(db_user)
+    return db_user
 
 def get_user(user_id: int, db: Session):
     return db.query(User).filter(User.id == user_id).first()
 
-def update_user(user: User, db: Session):
-    user= db.query(User).filter(User.id == user.id).first()
-    if not user:
+def update_user(user_id: int, user: UserBase, db: Session):
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if not db_user:
         raise HTTPException(status_code=404, detail="User not found")
-    user.username = user.username
-    user.phone_number = user.phone_number
-    user.updated_at = datetime.now()
+    
+    for field, value in user.dict(exclude_unset=True).items():
+        setattr(db_user, field, value)
+    
+    db_user.updated_at = datetime.now()
     db.commit()
-    db.refresh(user)
-    return {"message": "User updated successfully"}
+    db.refresh(db_user)
+    return db_user
 
 def delete_user(user_id: int, db: Session):
     user = db.query(User).filter(User.id == user_id).first()
@@ -47,20 +59,20 @@ def create_transaction(transaction: Transaction, db:Session):
     db.add(transaction)
     db.commit()
     db.refresh(transaction)
-    return TransactionCreate
+    return transaction
 
-def update_transaction(transaction: Transaction, db: Session):
-    transaction= db.query(Transaction).filter(Transaction.id == transaction.id).first()
-    if not transaction:
+def update_transaction(transaction_id: int, transaction: TransactionUpdate, db: Session):
+    db_transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    if not db_transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
-    transaction.amount = transaction.amount
-    transaction.description = transaction.description
-    transaction.created_at = transaction.created_at
-    transaction.updated_at = transaction.updated_at
+    
+    for field, value in transaction.dict(exclude_unset=True).items():
+        setattr(db_transaction, field, value)
+    
+    db_transaction.updated_at = datetime.now()
     db.commit()
-    db.refresh(transaction)
-    return TransactionUpdate
-
+    db.refresh(db_transaction)
+    return db_transaction
 
 def delete_transaction(transaction_id: int, db: Session):
     transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
@@ -68,7 +80,7 @@ def delete_transaction(transaction_id: int, db: Session):
         raise HTTPException(status_code=404, detail="Transaction not found")
     db.delete(transaction)
     db.commit()
-    return TransactionBase
+    return {"message": "Transaction deleted successfully"}
 
 def get_wallet_balance(user_id: int, db: Session):
     user = db.query(User).filter(User.id == user_id).first()
@@ -83,21 +95,21 @@ def add_money_to_wallet(user_id: int, amount: float, db: Session):
     user.balance += amount
     db.commit()
     db.refresh(user)
-    return UserBase
+    return user
 
 def withdraw_money_from_wallet(user_id: int, amount: float, db: Session):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=400, detail="User not found")
 
     if user.balance < amount:
         raise HTTPException(status_code=400, detail="Insufficient balance to withdraw")
     user.balance -= amount
     db.commit()
     db.refresh(user)
-    return UserBase
+    return user
 
-def transfer_money_between_users(sender_user_id: int, recipient_user_id: int, amount: float, transaction: Transaction, db: Session):
+def transfer_money_between_users(sender_user_id: int, recipient_user_id: int, amount: float, transaction: TransactionBase, db: Session):
     sender_user = db.query(User).filter(User.id == sender_user_id).first()
     recipient_user = db.query(User).filter(User.id == recipient_user_id).first()
     if not sender_user:
@@ -106,31 +118,63 @@ def transfer_money_between_users(sender_user_id: int, recipient_user_id: int, am
         raise HTTPException(status_code=404, detail="Recipient user not found")
     if sender_user.balance < amount:
         raise HTTPException(status_code=400, detail="Insufficient balance to transfer")
+
     sender_user.balance -= amount
     recipient_user.balance += amount
-    transaction.amount = amount
-    transaction.description = "Transfer to " + recipient_user.username
-    transaction.created_at = datetime.now()
-    transaction.updated_at = datetime.now()
-    transaction.transaction_type = TransactionType.TRANSFER_OUT
-    transaction.reference_transaction_id = transaction.id
-    transaction.recipient_user_id = recipient_user.id   
-    transaction.user_id = sender_user.id    
-    create_transaction(transaction, db)    
-    transaction.amount = amount
-    transaction.description = "Transfer from " + recipient_user.username
-    transaction.created_at = datetime.now()
-    transaction.updated_at = datetime.now()
-    transaction.transaction_type = TransactionType.TRANSFER_IN
-    transaction.reference_transaction_id = transaction.id
-    transaction.recipient_user_id = sender_user.id   
-    transaction.user_id = recipient_user.id
-    create_transaction(transaction, db)
+    
+    # Create sender transaction
+    sender_transaction = Transaction(
+        amount=amount,
+        description=f"Transfer to {recipient_user.username}",
+        created_at=datetime.now(),
+        updated_at=datetime.now(),
+        transaction_type=TransactionType.TRANSFER_OUT,
+        user_id=sender_user.id,
+        recipient_user_id=recipient_user.id
+    )
+    
+    # Create recipient transaction
+    recipient_transaction = Transaction(
+        amount=amount,
+        description=f"Transfer from {sender_user.username}",
+        created_at=datetime.now(),
+        updated_at=datetime.now(),
+        transaction_type=TransactionType.TRANSFER_IN,
+        user_id=recipient_user.id,
+        recipient_user_id=sender_user.id
+    )
+    
+    db.add(sender_transaction)
+    db.add(recipient_transaction)
     db.commit()
+    
     db.refresh(sender_user)
     db.refresh(recipient_user)
-    db.refresh(transaction)
-    return sender_user, recipient_user, TransactionCreate
+    
+    return {
+        "sender": sender_user,
+        "recipient": recipient_user,
+        "amount": amount,
+        "message": "Transfer completed successfully"
+    }
+
+def get_all_transactions(db: Session):
+    transactions = db.query(Transaction).all()
+    return transactions
+
+def get_transaction_by_user_id(user_id: int, offset: int, limit: int, db: Session):
+    transactions = db.query(Transaction).filter(Transaction.user_id == user_id).offset(offset).limit(limit).all()
+    return transactions
+
+def get_transaction_by_id(transaction_id: int, offset: int, limit: int, db: Session):
+    transaction = db.query(Transaction).filter(Transaction.id == transaction_id).offset(offset).limit(limit).first()
+    return transaction
+
+
+
+
+
+
 
     
     
